@@ -1,57 +1,50 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
-import { currentAccount, DEMO_USERS } from "@/lib/session";
-import { currentSpace, hasEnded, mySpaces } from "@/lib/spaces";
-import { UserSwitcher, NotificationBell, NavLink, SpaceSwitcher } from "./header-client";
+import { currentAccount } from "@/lib/session";
+import { getSpace } from "@/lib/spaces";
+import * as auth from "@/app/actions/auth";
+import { AccountMenu, NotificationBell } from "./header-client";
+
+/**
+ * Sign out. Uses Agent A's `signOut` from @/app/actions/auth when it exists; until then it clears the demo cookie.
+ * Once A's branch is merged this can become `import { signOut } from "@/app/actions/auth"`.
+ */
+async function signOutAction() {
+  "use server";
+  const real = (auth as unknown as { signOut?: () => Promise<void> }).signOut;
+  if (real) return real();
+  (await cookies()).delete("lf_user");
+  redirect("/");
+}
 
 export async function Header() {
-  const user = (await currentAccount())!; // TEMP: stub always returns an account; the attendee-UI agent rewrites this header
-  const [spaces, space] = await Promise.all([mySpaces(user.id), currentSpace(user.id)]);
-  const { data: notes } = await db
-    .from("notifications")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(12);
-
-  const nav =
-    user.role === "admin"
-      ? [
-          { href: "/admin", label: "Overview" },
-          { href: "/admin/review", label: "Review" },
-          { href: "/admin/items", label: "Items" },
-          { href: "/admin/activity", label: "Agent activity" },
-          { href: "/events", label: "Events" },
-        ]
-      : [
-          { href: "/", label: "Home" },
-          { href: "/browse", label: space.kind === "event" ? "Found here" : "Found on campus" },
-          { href: "/my", label: "My reports" },
-          { href: "/events", label: "Events" },
-        ];
+  const user = await currentAccount();
+  const admin = user?.role === "admin";
+  const [{ data: notes }, space] = await Promise.all([
+    user ? db.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(12) : { data: [] },
+    user?.space_id ? getSpace(user.space_id) : null,
+  ]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5 sm:px-8">
-        <Link href={user.role === "admin" ? "/admin" : "/"} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-          <span className="flex size-6 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white">LF</span>
-          <span className="hidden sm:inline">Lost &amp; Found</span>
+    <header className="sticky top-0 z-30 border-b-2 border-ink bg-white">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-8">
+        <Link href={admin ? "/admin" : "/"} className="flex min-h-11 items-center text-[17px] font-bold tracking-[-0.03em]">
+          SHARELOST
         </Link>
-        {user.role !== "admin" && spaces.length > 1 && (
-          <SpaceSwitcher
-            current={space.id}
-            spaces={spaces.map((s) => ({ id: s.id, name: s.name, kind: s.kind, organiser: s.role === "organiser", ended: hasEnded(s) }))}
-          />
+        {admin && (
+          <Link href="/admin" className="meta ml-2 flex min-h-11 items-center px-2 text-muted hover:text-ink">
+            Spaces
+          </Link>
         )}
-        <nav className="flex items-center gap-1 overflow-x-auto">
-          {nav.map((n) => (
-            <NavLink key={n.href} href={n.href}>{n.label}</NavLink>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-2">
-          <NotificationBell notes={notes ?? []} />
-          <UserSwitcher users={DEMO_USERS} current={user.id} />
-        </div>
+        {user && (
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            {space && <span className="meta mr-1 max-w-[9rem] truncate border-2 border-ink px-1.5 py-0.5">{space.name}</span>}
+            <NotificationBell notes={notes ?? []} />
+            <AccountMenu name={user.name} signOut={signOutAction} />
+          </div>
+        )}
       </div>
     </header>
   );
