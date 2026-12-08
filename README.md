@@ -10,6 +10,7 @@ AI-assisted lost-and-found for campus. Three agents (Intake, Matching and Verifi
 
 1. **Supabase:** create a project at supabase.com. Either open **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql) and click **Run**, or put the Session pooler connection string in `.env.local` as `SUPABASE_DB_URL` and run `npm run db:apply`.
    This creates all the tables and the `item-photos` storage bucket.
+   **Already set up before event spaces?** Don't rerun `schema.sql` (it drops everything). Run `npm run db:apply -- supabase/migrations/001_spaces.sql` instead.
 2. **Keys:** fill in `.env.local`:
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API
    - `GEMINI_API_KEY`: aistudio.google.com → Get API key
@@ -52,6 +53,11 @@ Use the **user switcher** in the top-right corner to change roles.
 | 8 | **Admin** | Approve Priya → *Record handover* | The item is marked recovered **only after the physical handover**. Everything appears in *Agent activity* as an audit log. |
 | 9 | **Admin** | *Overview* | Recovery rate, most-lost categories and hotspots |
 
+| 10 | **Neha** (organiser) | *Events* → *HackFest 2026* → *Full screen* QR | One event, its own lost & found, run by its help desk. |
+| 11 | **A phone** | Scan the QR → *Join* → *Found here* | The phone sees **only HackFest's items**. Reports default to the event and go to Neha. Matching checks the event first, then campus reports from around the event's time at a lower weight. Separate events never see each other, which is how this scales. |
+
+**Event QR on a phone:** the phone must be on the same Wi-Fi as the laptop. On localhost the QR code uses the laptop's Wi-Fi address automatically; set `PUBLIC_URL` in `.env.local` to override it. Windows may ask to allow Node through the firewall the first time.
+
 **Backup:** if the live upload fails, run `npm run seed -- --with-bottle` to pre-insert Arjun's bottle, then continue from step 4.
 
 ---
@@ -72,6 +78,7 @@ claim  ─► Verification Agent ─► claimant answers ─► Verification Age
 | File | Responsibility |
 |---|---|
 | `src/lib/agents/intake.ts` | Gemini vision → validated `ItemProfile` (zod). Splits public and hidden details. Suggests missing info. |
+| `src/lib/spaces.ts`, `space-rules.ts` | Event spaces: current space (cookie `lf_space`), membership, QR join codes and the matching scope (own space plus the parent campus or child events at 0.9 weight, time-filtered). |
 | `src/lib/scoring.ts` | Transparent scoring: category, colour, brand, text, unique marks, time, location, minus conflict penalties. **No LLM involved.** |
 | `src/lib/agents/matching.ts` | Two-stage matching. The LLM's visual similarity is one weighted signal, never the decision. |
 | `src/lib/agents/verification.ts` | Questions built only from recorded hidden facts. Grades answers and recommends; never approves on its own. |

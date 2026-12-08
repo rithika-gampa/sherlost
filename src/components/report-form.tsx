@@ -16,7 +16,9 @@ function nowLocal() {
   return d.toISOString().slice(0, 16);
 }
 
-export function ReportForm({ kind }: { kind: Kind }) {
+type EventOption = { id: string; name: string; venue: string | null; custody: string | null };
+
+export function ReportForm({ kind, events = [], initialSpace = "campus" }: { kind: Kind; events?: EventOption[]; initialSpace?: string }) {
   const router = useRouter();
   const lost = kind === "lost";
   const [phase, setPhase] = useState<Phase>("input");
@@ -25,9 +27,19 @@ export function ReportForm({ kind }: { kind: Kind }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [location, setLocation] = useState("");
   const [when, setWhen] = useState(nowLocal());
-  const [custody, setCustody] = useState(CUSTODY_POINTS[0]);
+  const [spaceId, setSpaceId] = useState(initialSpace);
+  const event = events.find((e) => e.id === spaceId) ?? null;
+  const [custody, setCustody] = useState(event?.custody ?? CUSTODY_POINTS[0]);
+  const custodyOptions = event?.custody ? [event.custody, ...CUSTODY_POINTS] : CUSTODY_POINTS;
+  const [location, setLocation] = useState(event?.venue ?? "");
+
+  function pickSpace(id: string) {
+    setSpaceId(id);
+    const e = events.find((x) => x.id === id);
+    if (e?.venue) setLocation(e.venue);
+    setCustody(e?.custody ?? CUSTODY_POINTS[0]);
+  }
 
   const [profile, setProfile] = useState<ItemProfile | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -74,6 +86,7 @@ export function ReportForm({ kind }: { kind: Kind }) {
         custody: lost ? undefined : custody,
         imageUrl,
         source,
+        spaceId,
       });
       router.push(`/items/${id}?new=1`);
     } catch (e) {
@@ -127,6 +140,28 @@ export function ReportForm({ kind }: { kind: Kind }) {
             />
           </div>
 
+          {events.length > 0 && (
+            <div>
+              <label className="label">{initialSpace !== "campus" ? "Reporting to" : "Were you at one of these events?"}</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[{ id: "campus", name: initialSpace !== "campus" ? "Campus office" : "No" }, ...events].map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => pickSpace(e.id)}
+                    className={cx(
+                      "rounded-full border px-3 py-1.5 text-[13px] transition",
+                      spaceId === e.id ? "border-accent bg-accent text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                    )}
+                  >
+                    {e.name}
+                  </button>
+                ))}
+              </div>
+              {event && <p className="mt-1.5 text-[12px] text-zinc-500">The {event.name} organisers will handle this{lost ? "" : ` at ${event.custody ?? "the help desk"}`}.</p>}
+            </div>
+          )}
+
           <div>
             <label className="label">Where was it {lost ? "last seen" : "found"}?</label>
             <div className="flex flex-wrap gap-1.5">
@@ -155,7 +190,7 @@ export function ReportForm({ kind }: { kind: Kind }) {
               <div>
                 <label className="label">Where is it now?</label>
                 <select value={custody} onChange={(e) => setCustody(e.target.value)} className="field">
-                  {CUSTODY_POINTS.map((c) => <option key={c}>{c}</option>)}
+                  {custodyOptions.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
             )}

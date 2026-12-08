@@ -1,13 +1,13 @@
 # Handover: Campus Lost & Found
 
-_Last updated: 8 Dec 2026, end of session 4._
+_Last updated: 8 Dec 2026, session 5 (event spaces built)._
 _Read this first next time. The README has the setup steps and the demo script._
 
 ---
 
 ## 1. Where we are, in one paragraph
 
-The app is **feature-complete for the original problem statement (PS 01) and runs end to end on real Supabase**, with AI through Gemini → Claude → rules. Students report lost/found items, three agents profile, match and verify them, and an admin approves and records the handover. Everything shown in the demo script works. **Next planned feature: event "spaces" with QR join** (section 7). Main risks for demo day: Gemini overload (section 6) and missing demo photos (section 8).
+The app is **feature-complete for the original problem statement (PS 01) and runs end to end on real Supabase**, with AI through Gemini → Claude → rules. Students report lost/found items, three agents profile, match and verify them, and an admin approves and records the handover. Everything shown in the demo script works. **Event spaces with QR join are built and tested** (section 7). The project is now a git repository. Main risks for demo day: Gemini overload (section 6) and missing demo photos (section 8).
 
 ---
 
@@ -21,12 +21,30 @@ npm run typecheck
 ```
 
 - **Windows note:** `npx` breaks in this folder because of the `&` in `Lost&Found`. Use the npm scripts, which call `node` directly.
-- **No logins.** Switch users with the switcher at the top right: Priya, Arjun, Rahul (impostor), Admin. The current user is kept in a cookie (`lf_user`).
+- **No logins.** Switch users with the switcher at the top right: Priya, Arjun, Rahul (impostor), Neha (HackFest organiser), Admin. The current user is kept in a cookie (`lf_user`) and the current space in `lf_space`.
 - **Check the server log** for `[ai] providers: …`, then one `[ai:<provider>] ok in N ms` line per AI call. If it says `[db] No Supabase keys…`, it's on the local JSON database instead.
 
 ---
 
-## 3. What happened this session (8 Dec)
+## 3a. Session 5 (8 Dec, afternoon): event spaces
+
+| Step | Result |
+|---|---|
+| `git init` | First commit `d2b6302` is the pre-spaces state. The spaces work is in the next commit. |
+| Migration | `supabase/migrations/001_spaces.sql` adds `spaces`, `space_members` and `items.space_id` (default `'campus'`). It's applied to Supabase. `schema.sql` includes it too, for fresh installs. |
+| Matching scope | `runMatching` only loads items from the item's own space plus the parent campus or child events. Cross-space pairs get ×0.9 and are only compared if the campus report happened between 3 h before the event and 24 h after it ends. Separate events never meet. |
+| Organiser | New demo user **Neha Kapoor** (`u_neha`) organises **HackFest 2026** (`hackfest-26`, Auditorium, join code `HACK26`, live from 8 h ago to 16 h ahead, relative to seeding). `/events` lists and creates events, `/events/[id]` is the dashboard with QR code, stats, "Needs you" claims and reports, `/events/[id]/qr` is the full-screen QR, and `/events/[id]/claims/[claimId]` is the claim review. |
+| Claim review shared | The admin claim page body moved to `src/components/claim-review.tsx`. Admins and the space's organisers can approve and record the handover (`requireStaff` in `actions.ts`). |
+| Attendee | `/join/[code]` joins the event and sets the `lf_space` cookie. The header has a space switcher. Home and *Found here* show only the event's items, while the campus view shows everything. The report form defaults to the event (venue and help desk prefilled). On campus it asks "Were you at one of these events?" when one is live. |
+| QR address | `src/lib/origin.ts`: on localhost, the QR code uses the laptop's **Wi-Fi** IP. It skips the VirtualBox 192.168.56.x and Hyper-V adapters this laptop has. `PUBLIC_URL` overrides it. |
+| Seed | Adds the campus and HackFest spaces, Neha and 4 members, and 5 event items (Karan's Dell charger has a strong match). |
+| Tested in Chrome on Supabase | Neha's dashboard and QR code; Arjun joins through `/join/HACK26`; *Found here* shows only the 3 event items; Arjun turns in a mouse, which gets a strong match (94) with Sneha's event report, with 1 candidate compared. Neha, the admin and Sneha were notified (checked in the DB). Then reseeded. |
+
+**Not tested yet:** an organiser approving a claim and recording a handover from `/events/.../claims/...`, the campus "Were you at one of these events?" choice, creating a new event through the form, and scanning with a real phone.
+
+---
+
+## 3. What happened in session 4 (8 Dec)
 
 | Step | Result |
 |---|---|
@@ -75,11 +93,17 @@ claim  ─► Verification Agent ─► claimant answers ─► Verification Age
 | `src/lib/campus.ts` | Campus locations (Central Library, Main Canteen, …) and custody points. |
 | `scripts/seed.ts` | Demo data. `--dry` prints matching decisions; `--with-bottle` pre-inserts Arjun's bottle (demo backup). |
 | `scripts/db-apply.mjs` | Runs a SQL file against `SUPABASE_DB_URL` in one transaction and reloads the API schema cache. |
+| `src/lib/spaces.ts` | Space queries: `currentSpace`, `mySpaces`, `isOrganiser`, `liveEvents`, `matchScope`, join codes. |
+| `src/lib/space-rules.ts` | Pure rules (`isLive`, `hasEnded`, `crossSpaceOk`, `CROSS_SPACE_WEIGHT`), shared with the seed script. |
+| `src/lib/origin.ts` | Builds the QR code's base URL (Wi-Fi IP on localhost, or `PUBLIC_URL`). |
+| `src/components/claim-review.tsx` | Claim review screen used by `/admin/claims/[id]` and `/events/[id]/claims/[claimId]`. |
+| `supabase/migrations/` | Additive migrations. Apply with `npm run db:apply -- supabase/migrations/<file>.sql`. |
 | `supabase/schema.sql` | **Drops and recreates** all tables: `profiles`, `items`, `matches`, `claims`, `notifications`, `agent_events`. RLS is on with no policies, so the anon key can read nothing. |
 
 ### Pages
 
 - **Student:** `/` home, `/report/lost`, `/report/found`, `/browse` (found items, photos hidden), `/my` (my reports), `/items/[id]` (tracker + matches + agent log), `/found/[id]` (claim), `/claims/[id]` (answer questions).
+- **Events:** `/events` (list and create), `/events/[id]` (organiser dashboard and QR code), `/events/[id]/qr` (full screen), `/events/[id]/claims/[claimId]`, `/join/[code]` (where the QR code lands).
 - **Admin:** `/admin` overview charts, `/admin/review` queue, `/admin/items`, `/admin/items/[id]`, `/admin/matches/[id]`, `/admin/claims/[id]`, `/admin/activity` (audit log).
 
 ### Privacy rules (keep them)
@@ -102,6 +126,7 @@ claim  ─► Verification Agent ─► claimant answers ─► Verification Age
 | `GEMINI_TIMEOUT_MS` | default 15000 | Per Gemini call. |
 | `AI_PROVIDER` | unset (auto) | `gemini`, `claude-cli` or `rules` to use only that one. |
 | `CLAUDE_MODEL` | default `haiku` | `sonnet` gives better photo reading but is slower. |
+| `PUBLIC_URL` | unset | Optional base URL for the event QR code, e.g. when tunnelled or deployed. |
 | `CLAUDE_CLI_PATH` | auto-detected | `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe` |
 
 **AI chain per call:** Gemini `GEMINI_MODEL` → Gemini fallback models → Claude CLI → rules. If all Gemini models fail, Gemini is skipped for 60 s.
@@ -114,13 +139,15 @@ claim  ─► Verification Agent ─► claimant answers ─► Verification Age
 2. **The Claude CLI works only on this laptop.** It needs Claude Code installed and logged in. If the app is deployed anywhere else, that step is skipped and the rules take over.
 3. **No demo photos.** `seed/photos/` is empty, so cards show icons, and demo step 2 ("photo of a black bottle with a sticker") needs a real photo on hand. Add files named after the seed keys (`priya-bottle.jpg`, `bottle-b.jpg`, `found-airpods.jpg`, …; see `scripts/seed.ts`) and rerun `npm run seed`.
 4. **Tracker display issue.** On a new report with no matches, the progress tracker highlights "Match found" while the section below says "No matches yet". Fix it in `src/components/tracker.tsx` / `src/app/items/[id]/page.tsx`.
-5. **Not a git repository.** There's no history or undo. Run `git init` and make a first commit before starting event spaces.
-6. **Matching scales linearly.** Each new report is scored against every open report of the other kind. That's fine for the demo; spaces (below) are the fix.
+5. **A broken dev server on port 3000.** The server started at 14:44 crashed ("Jest worker encountered 2 child process exceptions") after `qrcode` was installed while it ran. I wasn't allowed to stop it, so testing used a fresh server on **3001**. Stop the old one (close its terminal, or end its `node` process) and run `npm run dev` again, so the demo is on 3000.
+6. **Matching within a space is still linear.** Spaces keep each event small; the campus space itself still scores every open report of the other kind.
 7. `npm install pg` reported some audit warnings from existing dependencies. They're harmless for a hackathon; don't run `audit fix --force`.
+8. **After an event ends**, its items stay in its space. The campus admin sees all items anyway, and `/join` explains that the office has them, but nothing automatically moves them or closes them after 7 days.
+9. **Admin item lists don't show which event an item belongs to.** Adding a small badge would be easy.
 
 ---
 
-## 7. Next up: event spaces + QR join (agreed, not started)
+## 7. Event spaces + QR join (built in session 5; original design below)
 
 **Idea:** an event organiser creates an event; attendees scan a QR code and see and report only that event's items. This answers "how does it scale?" and makes a strong live demo.
 
@@ -144,12 +171,15 @@ claim  ─► Verification Agent ─► claimant answers ─► Verification Age
 
 ## 8. Checklist before demo day
 
-- [ ] `git init` and commit
+- [x] `git init` and commit
 - [ ] Add demo photos to `seed/photos/` → `npm run seed`
 - [ ] Test Gemini speed, and set `AI_PROVIDER` accordingly
 - [ ] Run the full README demo script (steps 1–9) on Supabase
 - [ ] Fix the tracker display issue
-- [ ] Build event spaces (section 7)
+- [x] Build event spaces (section 7)
+- [ ] Test the untested parts of spaces (section 3a), especially an organiser approving a claim
+- [ ] Restart the dev server on port 3000 (issue 5)
+- [ ] Test the QR code with a real phone on the demo Wi-Fi (Windows firewall may ask to allow Node)
 - [ ] After the hackathon: reset the Supabase DB password and remove `SUPABASE_DB_URL`
 
 ## 9. User preferences (for whoever picks this up)

@@ -5,6 +5,7 @@ export const DEMO_USERS: Profile[] = [
   { id: "u_priya", name: "Priya Sharma", role: "student", department: "CSE, 3rd year" },
   { id: "u_arjun", name: "Arjun Mehta", role: "student", department: "ECE, 2nd year" },
   { id: "u_rahul", name: "Rahul Verma", role: "student", department: "MECH, 4th year" },
+  { id: "u_neha", name: "Neha Kapoor", role: "student", department: "Event organiser" },
   { id: "u_admin", name: "Lost & Found Office", role: "admin", department: "Campus Admin" },
 ];
 

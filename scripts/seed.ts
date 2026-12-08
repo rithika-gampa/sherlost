@@ -15,7 +15,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { localDb } from "../src/lib/localdb";
 import { scorePair, stateFor, worthStoring } from "../src/lib/scoring";
 import { ALL_USERS } from "../src/lib/users";
-import { SENSITIVE_CATEGORIES, type Item } from "../src/lib/types";
+import { CAMPUS_SPACE, SENSITIVE_CATEGORIES, type Item, type Space } from "../src/lib/types";
+import { CROSS_SPACE_WEIGHT, crossSpaceOk } from "../src/lib/space-rules";
 import { locationName } from "../src/lib/campus";
 
 config({ path: ".env.local" });
@@ -43,6 +44,7 @@ type Seed = {
   loc: string;
   hoursAgo: number;
   custody?: string;
+  space?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -106,6 +108,35 @@ const OPEN: Seed[] = [
     priv: ["Gym membership card inside"], desc: "Black wallet found at the admin block entrance.", loc: "admin", hoursAgo: 12, custody: "Lost & Found Office, Admin Block" },
 ];
 
+// ---------------------------------------------------------------------------
+// Event space: HackFest in the Auditorium, running now. Neha organises it.
+// Attendees join by scanning the QR code (code HACK26) on Neha's event page.
+// ---------------------------------------------------------------------------
+const HACKFEST = "hackfest-26";
+const SPACES: Partial<Space>[] = [
+  { id: CAMPUS_SPACE, name: "Campus", kind: "campus" },
+  {
+    id: HACKFEST, name: "HackFest 2026", kind: "event", parent_id: CAMPUS_SPACE, venue: "auditorium",
+    custody: "HackFest help desk, Auditorium foyer", starts_at: ago(8), ends_at: ago(-16), join_code: "HACK26", created_by: "u_neha",
+  },
+];
+const DESK = "HackFest help desk, Auditorium foyer";
+const EVENT: Seed[] = [
+  { key: "hf-charger", kind: "lost", by: "u_karan", title: "Laptop charger", category: "Electronics", color: "Black", brand: "Dell",
+    pub: ["65 W", "USB-C"], priv: ["Masking tape label with the letters KR on the brick"],
+    desc: "Black Dell 65 W USB-C laptop charger, left at my team's table.", loc: "auditorium", hoursAgo: 4, space: HACKFEST },
+  { key: "hf-found-charger", kind: "found", by: "u_meera", title: "Black laptop charger", category: "Electronics", color: "Black", brand: "Dell",
+    pub: ["USB-C"], priv: ["Tape label on the brick, letters KR"],
+    desc: "Dell USB-C charger left plugged in under a table.", loc: "auditorium", hoursAgo: 2, custody: DESK, space: HACKFEST },
+  { key: "hf-lanyard", kind: "found", by: "u_vikram", title: "Lanyard with ID card", category: "ID & Cards", color: "Red",
+    pub: ["HackFest lanyard"], priv: ["ID card belongs to a 2nd-year ECE student", "Hostel room key clipped to it"],
+    desc: "Red HackFest lanyard with a college ID card.", loc: "auditorium", hoursAgo: 1.5, custody: DESK, space: HACKFEST },
+  { key: "hf-mouse", kind: "lost", by: "u_sneha", title: "Wireless mouse", category: "Electronics", color: "Grey", brand: "Logitech",
+    priv: ["Sticker of a cat on the bottom"], desc: "Grey Logitech wireless mouse.", loc: "auditorium", hoursAgo: 6, space: HACKFEST },
+  { key: "hf-found-bottle", kind: "found", by: "u_karan", title: "Transparent water bottle", category: "Bottles", color: "Transparent",
+    pub: ["Plastic", "Blue cap"], priv: ["Name tag 'Ishaan' on the cap"], desc: "Plastic bottle with a blue cap, left in row F.", loc: "auditorium", hoursAgo: 3, custody: DESK, space: HACKFEST },
+];
+
 const BOTTLE_A: Seed = {
   key: "bottle-a", kind: "found", by: "u_arjun", title: "Black steel water bottle", category: "Bottles", color: "Black", brand: "Milton", material: "Stainless steel",
   pub: ["Matte finish"], priv: ["Green leaf sticker near the base", "Dent on the lid"],
@@ -155,17 +186,32 @@ function row(s: Seed, image_url: string | null, status = "open") {
     color: s.color ?? null, brand: s.brand ?? null, material: s.material ?? null,
     public_features: s.pub ?? [], private_features: s.priv ?? [], location: s.loc,
     occurred_at: ago(s.hoursAgo), created_at: ago(Math.max(0, s.hoursAgo - 0.3)), custody: s.custody ?? null,
-    image_url, sensitive: SENSITIVE_CATEGORIES.includes(s.category), missing_info: [],
+    image_url, sensitive: SENSITIVE_CATEGORIES.includes(s.category), missing_info: [], space_id: s.space ?? CAMPUS_SPACE,
   };
+}
+
+/** Same scope rules as the Matching Agent: own space, or event ↔ campus around the event's time, weighted lower. */
+function scoreInScope(l: Item, f: Item) {
+  if (l.space_id === f.space_id) return scorePair(l, f);
+  const spaces = SPACES as Space[];
+  const ls = spaces.find((s) => s.id === l.space_id), fs = spaces.find((s) => s.id === f.space_id);
+  if (ls?.kind === "event" && fs?.kind === "event") return null; // sibling events never meet
+  const event = ls?.kind === "event" ? ls : fs!;
+  const campusSide = event === ls ? f : l;
+  if (!crossSpaceOk(event, campusSide.occurred_at)) return null;
+  const r = scorePair(l, f);
+  return { ...r, score: r.score * CROSS_SPACE_WEIGHT, baseScore: r.baseScore * CROSS_SPACE_WEIGHT };
 }
 
 /** --dry: print what the Matching Agent would decide, without touching the database. */
 function dryRun() {
-  const seeds = WITH_BOTTLE ? [...OPEN, BOTTLE_A] : OPEN;
+  const seeds = [...OPEN, ...EVENT, ...(WITH_BOTTLE ? [BOTTLE_A] : [])];
   const items = seeds.map((s, i) => ({ id: String(i), ...row(s, null) }) as unknown as Item);
   for (const l of items.filter((i) => i.kind === "lost"))
     for (const f of items.filter((i) => i.kind === "found")) {
-      const r = scorePair(l, f), state = stateFor(r);
+      const r = scoreInScope(l, f);
+      if (!r) continue;
+      const state = stateFor(r);
       if (state && worthStoring(r, state))
         console.log(
           `${state.padEnd(8)} ${String(Math.round(r.score * 100)).padStart(3)} (base ${Math.round(r.baseScore * 100)})  ${l.title} ↔ ${f.title} @${f.location}\n` +
@@ -177,15 +223,23 @@ function dryRun() {
 async function main() {
   if (DRY) return dryRun();
   console.log("Clearing tables…");
-  for (const t of ["agent_events", "notifications", "claims", "matches", "items", "profiles"]) {
+  for (const t of ["agent_events", "notifications", "claims", "matches", "items", "space_members", "spaces", "profiles"]) {
     const { error } = await db.from(t).delete().not("created_at", "is", null);
     if (error) throw new Error(`${t}: ${error.message}. Did you run supabase/schema.sql?`);
   }
 
   await db.from("profiles").insert(ALL_USERS);
+  for (const s of SPACES) {
+    const { error } = await db.from("spaces").insert(s);
+    if (error) throw new Error(`spaces: ${error.message}. Did you run supabase/migrations/001_spaces.sql?`);
+  }
+  await db.from("space_members").insert([
+    { space_id: HACKFEST, user_id: "u_neha", role: "organiser" },
+    ...["u_karan", "u_meera", "u_vikram", "u_sneha"].map((user_id) => ({ space_id: HACKFEST, user_id, role: "member" })),
+  ]);
 
   console.log("Seeding open reports…");
-  const seeds = WITH_BOTTLE ? [...OPEN, BOTTLE_A] : OPEN;
+  const seeds = [...OPEN, ...EVENT, ...(WITH_BOTTLE ? [BOTTLE_A] : [])];
   const items: Item[] = [];
   for (const s of seeds) {
     const img = await photoFor(s.key);
@@ -206,7 +260,8 @@ async function main() {
   const lost = items.filter((i) => i.kind === "lost"), found = items.filter((i) => i.kind === "found");
   for (const l of lost) {
     for (const f of found) {
-      const r = scorePair(l, f);
+      const r = scoreInScope(l, f);
+      if (!r) continue;
       const state = stateFor(r);
       if (!state || !worthStoring(r, state)) continue;
       const created_at = new Date(Math.max(+new Date(l.created_at), +new Date(f.created_at)) + 60_000).toISOString();
@@ -229,6 +284,7 @@ async function main() {
           body: `A ${f.title.toLowerCase()} was turned in at ${locationName(f.location)}. Confirm a few details to claim it.`,
         });
         if (state === "strong") await db.from("notifications").insert({ user_id: "u_admin", title: "New strong match", body: `${l.title} ↔ ${f.title}`, link: `/admin/matches/${m.id}`, created_at });
+        if (state === "strong" && f.space_id === HACKFEST) await db.from("notifications").insert({ user_id: "u_neha", title: "New strong match", body: `${l.title} ↔ ${f.title}`, link: `/events/${HACKFEST}`, created_at });
       }
     }
   }

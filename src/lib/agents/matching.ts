@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { db } from "../supabase";
+import { CROSS_SPACE_WEIGHT, crossSpaceOk, matchScope } from "../spaces";
 import { askJson, imageFromUrl } from "../ai";
 import { scorePair, stateFor, worthStoring, type ScoreResult } from "../scoring";
 import type { Evidence, Item, MatchState } from "../types";
@@ -52,19 +53,40 @@ export interface MatchOutcome {
   usedVision: boolean;
 }
 
-/** Match one newly submitted item against all open items of the opposite kind. */
+/**
+ * Match one newly submitted item against open items of the opposite kind in its scope:
+ * its own space at full weight, plus the parent campus / child events at a lower weight
+ * (see spaces.ts). Sibling events are never compared, so matching stays small per event.
+ */
 export async function runMatching(item: Item): Promise<MatchOutcome[]> {
   const other = item.kind === "lost" ? "found" : "lost";
-  const { data: candidates } = await db.from("items").select("*").eq("kind", other).in("status", ["open", "matched"]);
-  if (!candidates?.length) return [];
+  const scope = await matchScope(item.space_id);
+  const { data: rows } = await db.from("items").select("*").eq("kind", other).in("status", ["open", "matched"]).in("space_id", scope.ids);
+  const candidates = ((rows ?? []) as Item[]).filter((c) => {
+    if (c.space_id === item.space_id) return true;
+    const event = [scope.spaces.get(c.space_id), scope.spaces.get(item.space_id)].find((s) => s?.kind === "event");
+    const campusSide = event?.id === c.space_id ? item : c;
+    return !event || crossSpaceOk(event, campusSide.occurred_at);
+  });
+  if (!candidates.length) return [];
 
   const pair = (c: Item) => (item.kind === "lost" ? { lost: item, found: c } : { lost: c, found: item });
+  const weigh = (r: ScoreResult, c: Item): ScoreResult => {
+    if (c.space_id === item.space_id) return r;
+    const where = scope.spaces.get(c.space_id)?.name ?? "another space";
+    return {
+      ...r,
+      score: r.score * CROSS_SPACE_WEIGHT,
+      baseScore: r.baseScore * CROSS_SPACE_WEIGHT,
+      evidence: { ...r.evidence, missing: [...r.evidence.missing, `Reported in ${where}, not the same space: weighted lower`] },
+    };
+  };
 
   // Stage 1: deterministic
-  const scored = (candidates as Item[])
+  const scored = candidates
     .map((c) => {
       const p = pair(c);
-      return { ...p, result: scorePair(p.lost, p.found) };
+      return { ...p, other: c, result: weigh(scorePair(p.lost, p.found), c) };
     })
     .filter((s) => s.result.baseScore >= 0.38)
     .sort((a, b) => b.result.baseScore - a.result.baseScore)
@@ -79,7 +101,7 @@ export async function runMatching(item: Item): Promise<MatchOutcome[]> {
       const v = await visualCompare(s.lost, s.found);
       if (v) {
         usedVision = true;
-        const re = scorePair(s.lost, s.found, v.visual_similarity);
+        const re = weigh(scorePair(s.lost, s.found, v.visual_similarity), s.other);
         const extraPenalty = Math.min(v.conflicting.length * 0.08, 0.2);
         result = {
           ...re,

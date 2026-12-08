@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/supabase";
 import { currentUser, DEMO_USERS } from "@/lib/session";
-import { UserSwitcher, NotificationBell, NavLink } from "./header-client";
+import { currentSpace, hasEnded, mySpaces } from "@/lib/spaces";
+import { UserSwitcher, NotificationBell, NavLink, SpaceSwitcher } from "./header-client";
 
 export async function Header() {
   const user = await currentUser();
+  const [spaces, space] = await Promise.all([mySpaces(user.id), currentSpace(user.id)]);
   const { data: notes } = await db
     .from("notifications")
     .select("*")
@@ -19,11 +21,13 @@ export async function Header() {
           { href: "/admin/review", label: "Review" },
           { href: "/admin/items", label: "Items" },
           { href: "/admin/activity", label: "Agent activity" },
+          { href: "/events", label: "Events" },
         ]
       : [
           { href: "/", label: "Home" },
-          { href: "/browse", label: "Found on campus" },
+          { href: "/browse", label: space.kind === "event" ? "Found here" : "Found on campus" },
           { href: "/my", label: "My reports" },
+          { href: "/events", label: "Events" },
         ];
 
   return (
@@ -33,6 +37,12 @@ export async function Header() {
           <span className="flex size-6 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white">LF</span>
           <span className="hidden sm:inline">Lost &amp; Found</span>
         </Link>
+        {user.role !== "admin" && spaces.length > 1 && (
+          <SpaceSwitcher
+            current={space.id}
+            spaces={spaces.map((s) => ({ id: s.id, name: s.name, kind: s.kind, organiser: s.role === "organiser", ended: hasEnded(s) }))}
+          />
+        )}
         <nav className="flex items-center gap-1 overflow-x-auto">
           {nav.map((n) => (
             <NavLink key={n.href} href={n.href}>{n.label}</NavLink>

@@ -38,8 +38,26 @@ export interface Item {
   image_url: string | null;
   sensitive: boolean;
   missing_info: string[];
+  space_id: string;
   created_at: string;
 }
+
+/** A campus (permanent) or an event inside it (temporary, joined by QR code). */
+export interface Space {
+  id: string;
+  name: string;
+  kind: "campus" | "event";
+  parent_id: string | null;
+  venue: string | null;
+  custody: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  join_code: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export const CAMPUS_SPACE = "campus";
 
 /** What the Intake Agent produces from a photo and/or description. */
 export interface ItemProfile {

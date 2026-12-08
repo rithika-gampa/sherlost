@@ -4,7 +4,7 @@ import { logEvent, notify } from "./session";
 import { runMatching } from "./agents/matching";
 import { evaluateAnswers, generateQuestions } from "./agents/verification";
 import { locationName } from "./campus";
-import { SENSITIVE_CATEGORIES, type Claim, type Item, type ItemProfile, type Kind } from "./types";
+import { CAMPUS_SPACE, SENSITIVE_CATEGORIES, type Claim, type Item, type ItemProfile, type Kind } from "./types";
 
 /**
  * The coordinated workflow. Each agent receives validated structured data from the
@@ -16,6 +16,14 @@ import { SENSITIVE_CATEGORIES, type Claim, type Item, type ItemProfile, type Kin
  */
 
 const ADMIN = "u_admin";
+
+/** Who handles an item: the campus office, plus the organisers of the item's event. */
+async function staffFor(spaceId: string) {
+  if (spaceId === CAMPUS_SPACE) return [ADMIN];
+  const { data } = await db.from("space_members").select("user_id").eq("space_id", spaceId).eq("role", "organiser");
+  return [ADMIN, ...(data ?? []).map((r) => r.user_id as string)];
+}
+const staffLink = (userId: string, adminPath: string, spaceId: string) => (userId === ADMIN ? adminPath : `/events/${spaceId}${adminPath.replace(/^\/admin/, "")}`);
 const pct = (n: number) => `${Math.round(n * 100)}`;
 
 export async function submitReport(input: {
@@ -27,6 +35,7 @@ export async function submitReport(input: {
   custody?: string | null;
   imageUrl?: string | null;
   intakeSource: string;
+  spaceId?: string;
 }): Promise<string> {
   const p = input.profile;
   const { data: item, error } = await db
@@ -48,6 +57,7 @@ export async function submitReport(input: {
       image_url: input.imageUrl ?? null,
       sensitive: SENSITIVE_CATEGORIES.includes(p.category),
       missing_info: p.missing_info,
+      space_id: input.spaceId ?? CAMPUS_SPACE,
     })
     .select()
     .single();
@@ -107,7 +117,9 @@ export async function matchAndNotify(item: Item) {
           `A ${o.found.title.toLowerCase()} was turned in at ${locationName(o.found.location)}. Confirm a few details to claim it.`,
           `/items/${o.lost.id}`
         );
-      if (o.state === "strong") await notify(ADMIN, "New strong match", `${o.lost.title} ↔ ${o.found.title}`, `/admin/matches/${m.id}`);
+      if (o.state === "strong")
+        for (const s of await staffFor(o.found.space_id))
+          await notify(s, "New strong match", `${o.lost.title} ↔ ${o.found.title}`, s === ADMIN ? `/admin/matches/${m.id}` : `/events/${o.found.space_id}`);
     }
   }
 
@@ -168,12 +180,15 @@ export async function submitAnswers(claimId: string, answers: { id: string; answ
     message: `Graded answers: ${evaluation.summary} Recommendation: ${evaluation.recommendation.toUpperCase()}.${status === "escalated" ? " Escalated to administrator." : ""}`,
     data: evaluation,
   });
-  await notify(
-    ADMIN,
-    status === "escalated" ? "Claim escalated: answers conflict" : "Claim ready for review",
-    evaluation.summary,
-    `/admin/claims/${claimId}`
-  );
+  const { data: found } = await db.from("items").select("space_id").eq("id", c.found_id).single();
+  const spaceId = (found?.space_id as string) ?? CAMPUS_SPACE;
+  for (const s of await staffFor(spaceId))
+    await notify(
+      s,
+      status === "escalated" ? "Claim escalated: answers conflict" : "Claim ready for review",
+      evaluation.summary,
+      staffLink(s, `/admin/claims/${claimId}`, spaceId)
+    );
 }
 
 export async function decideClaim(claimId: string, decision: "approve" | "reject", instructions?: string) {

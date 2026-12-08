@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Bell, ChevronDown } from "lucide-react";
-import { markAllRead, switchUser } from "@/app/actions";
+import { Bell, Check, ChevronDown } from "lucide-react";
+import { markAllRead, switchSpace, switchUser } from "@/app/actions";
 import { timeAgo } from "@/lib/format";
 import type { Profile } from "@/lib/types";
 import { cx } from "./ui";
@@ -109,6 +109,52 @@ export function UserSwitcher({ users, current }: { users: Profile[]; current: st
                 <span className="block text-[13px] font-medium">{u.name}</span>
                 <span className="block text-[11px] text-zinc-500">{u.department}</span>
               </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SpaceOption = { id: string; name: string; kind: "campus" | "event"; organiser: boolean; ended: boolean };
+
+/** Campus or one of the events you joined: decides what you browse and where new reports go. */
+export function SpaceSwitcher({ spaces, current }: { spaces: SpaceOption[]; current: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const ref = useClickAway<HTMLDivElement>(() => setOpen(false));
+  const me = spaces.find((s) => s.id === current) ?? spaces[0];
+
+  return (
+    <div ref={ref} className="relative -ml-2">
+      <button
+        onClick={() => setOpen(!open)}
+        className={cx(
+          "flex max-w-48 items-center gap-1.5 rounded-md border px-2 py-1 text-[13px] font-medium transition",
+          me.kind === "event" ? "border-accent/30 bg-accent/5 text-accent" : "border-zinc-200 text-zinc-700 hover:border-zinc-300",
+          pending && "opacity-50"
+        )}
+      >
+        <span className="truncate">{me.name}</span>
+        <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+      </button>
+      {open && (
+        <div className="rise absolute left-0 mt-2 w-64 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-lg shadow-zinc-900/5">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">Show items from</p>
+          {spaces.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => { setOpen(false); start(() => switchSpace(s.id)); }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-50"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">{s.name}</span>
+                <span className="block text-[11px] text-zinc-500">
+                  {s.kind === "campus" ? "Everything on campus" : `Event${s.organiser ? " · you organise" : ""}${s.ended ? " · ended" : ""}`}
+                </span>
+              </span>
+              {s.id === current && <Check className="size-4 text-zinc-900" />}
             </button>
           ))}
         </div>
