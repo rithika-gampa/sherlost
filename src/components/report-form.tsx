@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, ImagePlus, Lock, LoaderCircle, Plus, X, Eye } from "lucide-react";
-import { analyzeReport, confirmReport } from "@/app/actions";
+import { analyzeReport, confirmReport } from "@/app/actions/reports";
 import { CAMPUS, CUSTODY_POINTS } from "@/lib/campus";
 import { CATEGORIES, type ItemProfile, type Kind } from "@/lib/types";
 import { Button, Card, cx } from "./ui";

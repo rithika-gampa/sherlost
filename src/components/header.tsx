@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { db } from "@/lib/supabase";
-import { currentUser, DEMO_USERS } from "@/lib/session";
+import { currentAccount, DEMO_USERS } from "@/lib/session";
 import { currentSpace, hasEnded, mySpaces } from "@/lib/spaces";
 import { UserSwitcher, NotificationBell, NavLink, SpaceSwitcher } from "./header-client";
 
 export async function Header() {
-  const user = await currentUser();
+  const user = (await currentAccount())!; // TEMP: stub always returns an account; the attendee-UI agent rewrites this header
   const [spaces, space] = await Promise.all([mySpaces(user.id), currentSpace(user.id)]);
   const { data: notes } = await db
     .from("notifications")

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { LoaderCircle, Lock } from "lucide-react";
-import { answerClaim, claimItem } from "@/app/actions";
+import { answerClaim, claimItem } from "@/app/actions/claims";
 import { Button } from "./ui";
 
 export function ClaimButton({ foundId, label = "This is mine", size = "lg" as const }: { foundId: string; label?: string; size?: "md" | "lg" }) {

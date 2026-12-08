@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { Maximize2, MapPin } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { getSpace, hasEnded, isLive, isOrganiser } from "@/lib/spaces";
 import { shareableOrigin } from "@/lib/origin";
 import { locationName } from "@/lib/campus";
@@ -15,7 +15,7 @@ import { eventWhen } from "../format";
 
 export default async function EventDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [space, user] = await Promise.all([getSpace(id), currentUser()]);
+  const [space, user] = await Promise.all([getSpace(id), requireUser()]);
   if (!space || space.kind !== "event") notFound();
   if (user.role !== "admin" && !(await isOrganiser(user.id, id))) redirect("/events");
 

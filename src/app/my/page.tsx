@@ -1,12 +1,12 @@
 import { db } from "@/lib/supabase";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { claimsBy } from "@/lib/queries";
 import { ItemRow } from "@/components/item-card";
 import { ButtonLink, Card, ClaimStatusPill, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import type { Item } from "@/lib/types";
 
 export default async function My() {
-  const user = await currentUser();
+  const user = await requireUser();
   const [{ data }, claims] = await Promise.all([
     db.from("items").select("*").eq("reporter_id", user.id).order("created_at", { ascending: false }),
     claimsBy(user.id),

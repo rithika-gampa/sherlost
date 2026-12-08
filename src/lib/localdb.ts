@@ -20,11 +20,13 @@ const DEFAULTS: Record<string, () => Row> = {
   items: () => ({ status: "open", public_features: [], private_features: [], missing_info: [], sensitive: false, custody: null, image_url: null, description: null, color: null, brand: null, material: null, space_id: "campus" }),
   spaces: () => ({ parent_id: null, venue: null, custody: null, starts_at: null, ends_at: null, join_code: null, created_by: null }),
   space_members: () => ({ role: "member" }),
+  device_sessions: () => ({ last_seen_at: new Date().toISOString() }),
+  messages: () => ({}),
   matches: () => ({ status: "pending", breakdown: {}, evidence: {} }),
-  claims: () => ({ status: "awaiting_answers", questions: [], answers: [], evaluation: null, match_id: null, collection_instructions: null, handover: null, updated_at: new Date().toISOString() }),
+  claims: () => ({ status: "awaiting_location", location_answer: null, location_ok: null, finder_decision: null, connected_at: null, returned_at: null, questions: [], answers: [], evaluation: null, match_id: null, collection_instructions: null, handover: null, updated_at: new Date().toISOString() }),
   notifications: () => ({ read: false, body: null, link: null }),
   agent_events: () => ({ item_id: null, match_id: null, claim_id: null, data: null }),
-  profiles: () => ({}),
+  profiles: () => ({ space_id: null, email: null, password_hash: null, department: null }),
 };
 
 function load(): Tables {

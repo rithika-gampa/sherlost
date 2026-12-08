@@ -9,3 +9,6 @@ next-env.d.ts
 # local stand-in database and uploads
 .data
 public/uploads
+
+# agent worktrees
+.claude/worktrees

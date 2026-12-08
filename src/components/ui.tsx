@@ -116,7 +116,11 @@ export function ItemStatusPill({ status, kind }: { status: ItemStatus; kind?: "l
 }
 
 export const CLAIM_STATUS: Record<ClaimStatus, [string, keyof typeof tones]> = {
+  awaiting_location: ["Confirm where you lost it", "blue"],
   awaiting_answers: ["Answer questions", "blue"],
+  finder_review: ["Waiting for the finder", "amber"],
+  connected: ["Connected: arrange pickup", "green"],
+  returned: ["Returned", "green"],
   review: ["Under review", "amber"],
   escalated: ["Needs admin review", "red"],
   approved: ["Approved: collect item", "green"],

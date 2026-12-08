@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { LoaderCircle } from "lucide-react";
-import { createEvent } from "@/app/actions";
+import { createEvent } from "@/app/actions/spaces";
 import { CAMPUS } from "@/lib/campus";
 import { Button } from "@/components/ui";
 

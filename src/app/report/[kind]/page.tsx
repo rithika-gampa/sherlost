@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { ReportForm } from "@/components/report-form";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { currentSpace, liveEvents } from "@/lib/spaces";
 
 export default async function ReportPage({ params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;
   if (kind !== "lost" && kind !== "found") notFound();
-  const user = await currentUser();
+  const user = await requireUser();
   const [space, live] = await Promise.all([currentSpace(user.id), liveEvents()]);
   const events = (space.kind === "event" && !live.some((e) => e.id === space.id) ? [space, ...live] : live).map((e) => ({ id: e.id, name: e.name, venue: e.venue, custody: e.custody }));
   return (

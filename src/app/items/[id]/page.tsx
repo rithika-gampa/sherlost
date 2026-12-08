@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Lock, MapPin, Clock, Package, ShieldX } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { eventsFor, getItem, matchesFor, type MatchWithItems } from "@/lib/queries";
 import { locationName, walkMinutes } from "@/lib/campus";
 import { dateTime, pct, timeAgo } from "@/lib/format";
@@ -15,7 +15,7 @@ import { ButtonLink, Card, ClaimStatusPill, Empty, ItemPhoto, ItemStatusPill, MA
 
 export default async function MyItem({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
   const [{ id }, { new: isNew }] = await Promise.all([params, searchParams]);
-  const [item, user] = await Promise.all([getItem(id), currentUser()]);
+  const [item, user] = await Promise.all([getItem(id), requireUser()]);
   if (!item) notFound();
   if (item.reporter_id !== user.id) {
     if (user.role === "admin") redirect(`/admin/items/${id}`);

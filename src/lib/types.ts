@@ -121,7 +121,22 @@ export interface Evaluation {
   summary: string;
 }
 
-export type ClaimStatus = "awaiting_answers" | "review" | "escalated" | "approved" | "rejected" | "recovered";
+export type ClaimStatus =
+  | "awaiting_location" // step 1: where did you lose it?
+  | "awaiting_answers" //  step 2: hidden-detail questions
+  | "finder_review" //     step 3: finder sees the answers, accepts or declines
+  | "connected" //         step 4: both agreed, chat open
+  | "returned" //          step 5: handed over
+  | "rejected"
+  // legacy admin-approval flow
+  | "review" | "escalated" | "approved" | "recovered";
+
+/** Step 1 of verification. `unsure` = "I don't know where I lost it" (see verification.ts for the fallback). */
+export interface LocationAnswer {
+  places: string[]; // campus location keys, up to 3
+  unsure: boolean;
+  last_seen_at?: string; // ISO; asked instead when unsure
+}
 
 export interface Claim {
   id: string;
@@ -134,15 +149,34 @@ export interface Claim {
   status: ClaimStatus;
   collection_instructions: string | null;
   handover: { received_by: string; id_checked: boolean; notes?: string; at: string } | null;
+  location_answer: LocationAnswer | null;
+  location_ok: boolean | null;
+  finder_decision: "accepted" | "declined" | null;
+  connected_at: string | null;
+  returned_at: string | null;
   created_at: string;
   updated_at: string;
 }
 
+export interface Message {
+  id: string;
+  claim_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+}
+
+/**
+ * An account. Attendees (role "student") belong to exactly one space and sign in with name + password;
+ * admins (role "admin") have no space and sign in with email + password. password_hash never leaves the server.
+ */
 export interface Profile {
   id: string;
   name: string;
   role: "student" | "admin";
   department: string | null;
+  space_id?: string | null;
+  email?: string | null;
 }
 
 export interface AgentEvent {

@@ -1,6 +1,6 @@
 import { CalendarDays, MapPin } from "lucide-react";
-import { joinSpace } from "@/app/actions";
-import { currentUser } from "@/lib/session";
+import { joinSpace } from "@/app/actions/auth";
+import { requireUser } from "@/lib/session";
 import { hasEnded, spaceByCode } from "@/lib/spaces";
 import { locationName } from "@/lib/campus";
 import { Button, ButtonLink, Card } from "@/components/ui";
@@ -9,7 +9,7 @@ import { eventWhen } from "@/app/events/format";
 /** Where the event QR code lands. One tap joins the event. */
 export default async function Join({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const [space, user] = await Promise.all([spaceByCode(code), currentUser()]);
+  const [space, user] = await Promise.all([spaceByCode(code), requireUser()]);
 
   if (!space || space.kind !== "event" || hasEnded(space))
     return (

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Search, HandHeart } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { currentSpace } from "@/lib/spaces";
 import { locationName } from "@/lib/campus";
 import { claimsBy } from "@/lib/queries";
@@ -10,7 +10,7 @@ import { ClaimStatusPill, SectionTitle, Card } from "@/components/ui";
 import type { Item } from "@/lib/types";
 
 export default async function Home() {
-  const user = await currentUser();
+  const user = await requireUser();
   const space = await currentSpace(user.id);
   const event = space.kind === "event" ? space : null;
   let recentQ = db.from("items").select("*").eq("kind", "found").in("status", ["open", "matched"]).order("occurred_at", { ascending: false }).limit(8);

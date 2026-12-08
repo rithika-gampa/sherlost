@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { allSpaces, hasEnded, isLive, mySpaces } from "@/lib/spaces";
 import { locationName } from "@/lib/campus";
 import { Card, PageHeader, Pill, SectionTitle } from "@/components/ui";
@@ -8,7 +8,7 @@ import { CreateEventForm } from "./create-form";
 import { eventWhen } from "./format";
 
 export default async function Events() {
-  const user = await currentUser();
+  const user = await requireUser();
   // The campus office oversees every event; everyone else sees the events they organise or joined.
   const events =
     user.role === "admin"

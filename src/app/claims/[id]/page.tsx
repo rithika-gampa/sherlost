@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { CircleCheck, Clock, ShieldAlert, PackageCheck } from "lucide-react";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { getClaim } from "@/lib/queries";
 import { locationName } from "@/lib/campus";
 import { dateTime } from "@/lib/format";
@@ -10,11 +10,11 @@ import { Tracker } from "@/components/tracker";
 
 export default async function ClaimPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [claim, user] = await Promise.all([getClaim(id), currentUser()]);
+  const [claim, user] = await Promise.all([getClaim(id), requireUser()]);
   if (!claim) notFound();
   if (claim.claimant_id !== user.id) redirect(user.role === "admin" ? `/admin/claims/${id}` : "/");
   const f = claim.found;
-  const step = { awaiting_answers: 0, review: 1, escalated: 1, approved: 2, rejected: 1, recovered: 3 }[claim.status];
+  const step = { awaiting_location: 0, awaiting_answers: 0, finder_review: 1, connected: 2, returned: 3, review: 1, escalated: 1, approved: 2, rejected: 1, recovered: 3 }[claim.status];
 
   return (
     <div className="mx-auto max-w-2xl">

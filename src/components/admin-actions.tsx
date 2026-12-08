@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { LoaderCircle } from "lucide-react";
-import { adminDecide, adminDismissMatch, adminHandover } from "@/app/actions";
+import { adminDecide, adminDismissMatch, adminHandover } from "@/app/actions/claims";
 import { Button } from "./ui";
 
 export function DecideClaim({ claimId, defaultInstructions, recommendation }: { claimId: string; defaultInstructions: string; recommendation: string }) {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/supabase";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { currentSpace } from "@/lib/spaces";
 import { CATEGORIES, type Item } from "@/lib/types";
 import { ItemCard } from "@/components/item-card";
@@ -8,7 +8,7 @@ import { Empty, PageHeader, cx } from "@/components/ui";
 
 export default async function Browse({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const { c } = await searchParams;
-  const space = await currentSpace((await currentUser()).id);
+  const space = await currentSpace((await requireUser()).id);
   let q = db.from("items").select("*").eq("kind", "found").in("status", ["open", "matched"]).order("occurred_at", { ascending: false });
   if (space.kind === "event") q = q.eq("space_id", space.id); // the campus view includes every event
   if (c) q = q.eq("category", c);

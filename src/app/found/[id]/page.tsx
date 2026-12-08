@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin, Clock, ShieldCheck } from "lucide-react";
 import { getItem } from "@/lib/queries";
-import { currentUser } from "@/lib/session";
+import { requireUser } from "@/lib/session";
 import { locationName } from "@/lib/campus";
 import { dateTime } from "@/lib/format";
 import { Card, ItemPhoto, ItemStatusPill, PageHeader, Pill, ButtonLink } from "@/components/ui";
@@ -10,7 +10,7 @@ import { ClaimButton } from "@/components/claim-form";
 
 export default async function FoundItem({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [item, user] = await Promise.all([getItem(id), currentUser()]);
+  const [item, user] = await Promise.all([getItem(id), requireUser()]);
   if (!item || item.kind !== "found") notFound();
   const isFinder = item.reporter_id === user.id;
   const available = item.status === "open" || item.status === "matched";
