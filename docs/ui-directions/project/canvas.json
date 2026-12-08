@@ -1,0 +1,9 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-08T10:30:00Z"},"title":"Sharelost: UI directions","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"A · Claim Tag"},
+"Wayfinding.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"B · Wayfinding"},
+"Noticeboard.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"C · Noticeboard"},
+"Brutal.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"D · Tactile Brutalist"}},
+"order":["Main.dc.html","Wayfinding.dc.html","Noticeboard.dc.html","Brutal.dc.html"],
+"notes":{"t1":{"x":0,"y":-260,"text":"Four directions: the screen after scanning a QR code","kind":"title1","maxW":1800}},
+"designSystems":[]}

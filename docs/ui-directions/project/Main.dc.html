@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claim Tag direction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1C1A17}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EFE6D2; color: #1C1A17; font-family: 'Space Grotesk', sans-serif; padding: 24px 20px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-weight: 700; font-size: 18px; letter-spacing: -0.02em">sharelost</span>
+    <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; border: 1.5px solid #1C1A17; padding: 4px 8px; border-radius: 4px">HACKFEST 2026</span>
+  </div>
+  <div>
+    <p style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #6B6253">NO. 0421 · PRIYA</p>
+    <h1 style="margin: 6px 0 0; font-size: 34px; line-height: 1.05; letter-spacing: -0.03em">What happened?</h1>
+  </div>
+  <a href="#" style="text-decoration: none; position: relative; display: block; background: #1C1A17; color: #EFE6D2; border-radius: 10px 10px 10px 34px; padding: 22px 22px 22px 56px">
+    <span style="position: absolute; left: 20px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #EFE6D2"></span>
+    <span style="display: block; font-family: 'IBM Plex Mono', monospace; font-size: 11px; opacity: 0.7">TAG · LOST</span>
+    <span style="display: block; font-size: 26px; font-weight: 700; margin-top: 4px">I lost something</span>
+  </a>
+  <a href="#" style="text-decoration: none; position: relative; display: block; background: #E8590C; color: #1C1A17; border-radius: 10px 10px 10px 34px; padding: 22px 22px 22px 56px">
+    <span style="position: absolute; left: 20px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #EFE6D2"></span>
+    <span style="display: block; font-family: 'IBM Plex Mono', monospace; font-size: 11px">TAG · FOUND</span>
+    <span style="display: block; font-size: 26px; font-weight: 700; margin-top: 4px">I found something</span>
+  </a>
+  <div style="margin-top: auto; background: #FBF7EE; border: 1.5px dashed #1C1A17; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #6B6253">
+      <span>MATCH · STRONG</span><span>2 MIN AGO</span>
+    </div>
+    <p style="margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25">We found something that matches your description.</p>
+    <p style="margin: 0; font-size: 14px; color: #4A4337">Black steel water bottle · Bottles</p>
+    <div style="border-top: 1.5px dashed #1C1A17; margin: 4px -18px 0"></div>
+    <a href="#" style="align-self: flex-start; font-weight: 700; font-size: 15px">Is this yours? Verify →</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
