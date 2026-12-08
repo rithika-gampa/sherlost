@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui";
 import { demoSignIn } from "@/app/actions/demo";
 import { DEMO_ADMIN, DEMO_ATTENDEES, DEMO_PASSWORD } from "@/lib/demo";
 
@@ -34,9 +35,7 @@ function Row({ who, label, note }: { who: string; label: string; note: string })
       </div>
       <form action={demoSignIn}>
         <input type="hidden" name="who" value={who} />
-        <button type="submit" className="press min-h-11 shrink-0 border-2 border-ink bg-lime px-3 text-[14px] font-semibold text-ink">
-          Sign in
-        </button>
+        <Button type="submit" variant="lime" className="shrink-0 whitespace-nowrap">Sign in</Button>
       </form>
     </li>
   );
