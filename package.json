@@ -8,7 +8,8 @@
     "start": "node ./node_modules/next/dist/bin/next start",
     "seed": "node ./node_modules/tsx/dist/cli.mjs scripts/seed.ts",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
-    "db:apply": "node scripts/db-apply.mjs"
+    "db:apply": "node scripts/db-apply.mjs",
+    "test": "node --import tsx --test \"tests/unit/**/*.test.ts\""
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
