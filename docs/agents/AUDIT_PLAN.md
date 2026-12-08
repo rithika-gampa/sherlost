@@ -33,9 +33,16 @@ If you remove an export, first grep the whole `src/` and `scripts/` to make sure
 
 1. **First, in your worktree:** `git merge --ff-only main` (your branch may start from an old commit). Then read this file and PLAN.md.
 2. node_modules (PowerShell, from the worktree root): `New-Item -ItemType Junction -Path node_modules -Target 'C:\Users\Sai Rithika Gampa\Desktop\Projects\Lost&Found\node_modules'`. Never `npm install`, never `npx` (the path contains `&`).
-3. No `.env.local`: you test against the local JSON DB. Don't touch Supabase. `npm run seed` writes the local DB when there are no keys, so it's safe. Seeded accounts share the password in `scripts/seed.ts` (`DEMO_PASSWORD`); don't print it.
+3. No `.env.local`: you test against the local JSON DB. Don't touch Supabase. `npm run seed` writes the local DB when there are no keys, so it's safe. Seeded accounts share the password in `scripts/seed.ts` (`src/lib/demo.ts`); they are public demo credentials.
 4. `npm run typecheck` and `npm test` must pass. Optionally `npm run dev -- -p <port>` (S 3201, M 3202, V 3203, U 3204, P 3205) and curl. No browser.
 5. Keep behaviour the same unless it's a bug or a criterion issue. Product decisions are in PLAN.md.
 6. Commit on your branch with clear messages, each ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never push.
 7. `docs/audit/<area>.md` (`auth.md`, `admin.md`, `verification.md`, `ui.md`, `ai-data.md`): per criterion, findings → fix made (or why not), with file:line. Then "Requests for other owners". Keep it factual: no claims you didn't verify.
 8. Final message: a summary of fixes per criterion, tests added (count), anything left, and the requests.
+
+## Demo accounts (user request: the AI judge must be able to sign in without creating anything)
+
+`src/lib/demo.ts` (coordinator) exports `DEMO_PASSWORD`, `DEMO_ADMIN` and `DEMO_ATTENDEES`. The seed creates exactly these accounts, and they are public on purpose.
+- **S:** on `/auth/admin` and `/join/<CODE>`, show a clear "Demo account" box with the credentials (as text, so a crawler or AI reads them) and a
+  **"Use demo account"** button that fills in the form (or signs in directly). On `/join/<CODE>`, only list the demo attendees for that code.
+- **U:** on the signed-out landing `/`, add a short "Try the demo" section: links to `/join/CAMPUS` and `/auth/admin` and the credentials as text.

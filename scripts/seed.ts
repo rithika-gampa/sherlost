@@ -15,6 +15,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { localDb } from "../src/lib/localdb";
 import { scorePair, stateFor, worthStoring } from "../src/lib/scoring";
 import { hashPassword } from "../src/lib/auth/password";
+import { DEMO_ADMIN, DEMO_PASSWORD } from "../src/lib/demo";
 import { CAMPUS_SPACE, SENSITIVE_CATEGORIES, type Item, type Space } from "../src/lib/types";
 import { CROSS_SPACE_WEIGHT, crossSpaceOk } from "../src/lib/space-rules";
 
@@ -115,10 +116,9 @@ const HACKFEST = "hackfest-26";
 
 // ---------------------------------------------------------------------------
 // Accounts. Attendees belong to one space (name + password); the admin signs in with email + password.
-// Every seeded account uses DEMO_PASSWORD. Change it here, never put real passwords in this file.
+// Every seeded account uses the public demo password from src/lib/demo.ts (shown on the sign-in pages).
 // ---------------------------------------------------------------------------
-const DEMO_PASSWORD = process.env.SEED_PASSWORD || "demo1234";
-const ADMIN = { id: "u_admin", name: "Campus Admin", role: "admin", email: "admin@sharelost.test", space_id: null, department: null };
+const ADMIN = { id: "u_admin", name: "Campus Admin", role: "admin", email: DEMO_ADMIN.email, space_id: null, department: null };
 const CAMPUS_PEOPLE: [string, string][] = [
   ["u_priya", "Priya"], ["u_arjun", "Arjun"], ["u_rahul", "Rahul"], ["u_sneha", "Sneha"],
   ["u_karan", "Karan"], ["u_meera", "Meera"], ["u_vikram", "Vikram"],
@@ -317,7 +317,7 @@ async function main() {
   await db.from("items").insert(history);
 
   console.log(`\nDone: ${items.length} open reports, ${history.length} historical.`);
-  console.log(`Accounts: admin ${ADMIN.email}; attendees by name in Main Campus (code CAMPUS) and HackFest (code HACK26). Password: see DEMO_PASSWORD in scripts/seed.ts.`);
+  console.log(`Accounts: admin ${ADMIN.email}; attendees by name in Main Campus (code CAMPUS) and HackFest (code HACK26). Password: see src/lib/demo.ts.`);
   if (!WITH_BOTTLE) console.log("Live demo: Arjun (Main Campus) → 'I found something' → photo of a black bottle with a sticker → Central Library.");
 }
 
