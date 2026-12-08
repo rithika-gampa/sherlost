@@ -1,8 +1,10 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { db } from "@/lib/supabase";
 import { requireUser } from "@/lib/session";
 import { claimsBy } from "@/lib/queries";
 import { ItemRow } from "@/components/item-card";
-import { ButtonLink, Card, ClaimStatusPill, Empty, PageHeader, SectionTitle } from "@/components/ui";
+import { Card, ClaimStatusPill, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import type { Item } from "@/lib/types";
 
 export default async function My() {
@@ -15,30 +17,37 @@ export default async function My() {
   const lost = items.filter((i) => i.kind === "lost"), found = items.filter((i) => i.kind === "found");
 
   return (
-    <>
-      <PageHeader title="My reports" action={<ButtonLink href="/report/lost" size="sm">Report lost item</ButtonLink>} />
+    <div className="mx-auto max-w-2xl">
+      <PageHeader back={{ href: "/", label: "Home" }} title="My reports" />
       <div className="space-y-10">
         {claims.length > 0 && (
           <section>
-            <SectionTitle>Claims</SectionTitle>
-            <Card className="divide-y divide-zinc-100 overflow-hidden">
-              {claims.map((c) => <ItemRow key={c.id} item={c.found} href={`/claims/${c.id}`} right={<ClaimStatusPill status={c.status} />} />)}
+            <SectionTitle>Things you&apos;re claiming</SectionTitle>
+            <Card className="divide-y-2 divide-ink overflow-hidden">
+              {/* The found item's photo and place stay hidden from claimants: title and status only. */}
+              {claims.map((c) => (
+                <Link key={c.id} href={`/claims/${c.id}`} className="flex min-h-14 items-center gap-3 px-4 py-3 transition hover:bg-ground">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.found.title}</span>
+                  <ClaimStatusPill status={c.status} />
+                  <ArrowRight className="size-4 shrink-0" />
+                </Link>
+              ))}
             </Card>
           </section>
         )}
         <section>
           <SectionTitle>Lost</SectionTitle>
           {lost.length ? (
-            <Card className="divide-y divide-zinc-100 overflow-hidden">{lost.map((i) => <ItemRow key={i.id} item={i} href={`/items/${i.id}`} />)}</Card>
-          ) : <Empty title="No lost reports" />}
+            <Card className="divide-y-2 divide-ink overflow-hidden">{lost.map((i) => <ItemRow key={i.id} item={i} href={`/items/${i.id}`} />)}</Card>
+          ) : <Empty title="Nothing reported lost" />}
         </section>
         <section>
-          <SectionTitle>Turned in by you</SectionTitle>
+          <SectionTitle>Found by you</SectionTitle>
           {found.length ? (
-            <Card className="divide-y divide-zinc-100 overflow-hidden">{found.map((i) => <ItemRow key={i.id} item={i} href={`/items/${i.id}`} />)}</Card>
+            <Card className="divide-y-2 divide-ink overflow-hidden">{found.map((i) => <ItemRow key={i.id} item={i} href={`/items/${i.id}`} />)}</Card>
           ) : <Empty title="Nothing turned in yet" />}
         </section>
       </div>
-    </>
+    </div>
   );
 }
