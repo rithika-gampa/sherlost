@@ -47,7 +47,8 @@ Extract a structured profile. Rules:
 
 Return JSON with keys: title, category, color, brand, material, public_features, private_features, description, missing_info.`;
 
-  const ai = await askJson(prompt, ProfileSchema, input.image ? [input.image] : []);
+  // The user is waiting on this step: cap it, the rules fallback below is instant.
+  const ai = await askJson(prompt, ProfileSchema, input.image ? [input.image] : [], { label: "intake", deadlineMs: 20_000 });
   if (ai) {
     const category = (CATEGORIES as readonly string[]).includes(ai.category) ? ai.category : guessCategory(input.text);
     return { profile: { ...ai, category }, source: "ai" };
