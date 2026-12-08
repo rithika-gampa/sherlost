@@ -1,23 +1,9 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { currentAccount } from "@/lib/session";
 import { getSpace } from "@/lib/spaces";
-import * as auth from "@/app/actions/auth";
+import { signOut } from "@/app/actions/auth";
 import { AccountMenu, NotificationBell } from "./header-client";
-
-/**
- * Sign out. Uses Agent A's `signOut` from @/app/actions/auth when it exists; until then it clears the demo cookie.
- * Once A's branch is merged this can become `import { signOut } from "@/app/actions/auth"`.
- */
-async function signOutAction() {
-  "use server";
-  const real = (auth as unknown as { signOut?: () => Promise<void> }).signOut;
-  if (real) return real();
-  (await cookies()).delete("lf_user");
-  redirect("/");
-}
 
 export async function Header() {
   const user = await currentAccount();
@@ -42,7 +28,7 @@ export async function Header() {
           <div className="ml-auto flex min-w-0 items-center gap-1">
             {space && <span className="meta mr-1 max-w-[9rem] truncate border-2 border-ink px-1.5 py-0.5">{space.name}</span>}
             <NotificationBell notes={notes ?? []} />
-            <AccountMenu name={user.name} signOut={signOutAction} />
+            <AccountMenu name={user.name} signOut={signOut} />
           </div>
         )}
       </div>
