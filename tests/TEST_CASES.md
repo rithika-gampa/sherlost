@@ -28,7 +28,7 @@ Add a test whenever a rule changes: matching thresholds, verification rules, tim
 
 | # | Steps | Expected |
 |---|---|---|
-| 1.1 | Scan a space's QR with a phone camera | Opens `https://sharelost.vercel.app/join/<CODE>` showing the space's name and a form: name + password |
+| 1.1 | Scan a space's QR with a phone camera | Opens `https://sherlost.vercel.app/join/<CODE>` showing the space's name and a form: name + password |
 | 1.2 | Enter a new name and a password of 6+ characters | Account created; lands on the home screen with two buttons, "I lost something" and "I found something" |
 | 1.3 | Close the browser, scan the same QR again on the same phone | Signs straight in; no form |
 | 1.4 | On a second phone, scan the QR and enter the same name and password | Signed in to the same account |

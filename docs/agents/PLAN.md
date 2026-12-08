@@ -6,7 +6,7 @@ don't make it: describe it under "Requests for other owners" in your final repor
 
 ## 1. Product decisions (already made, don't re-decide)
 
-**Production URL:** `https://sharelost.vercel.app`. QR codes point to `<origin>/join/<CODE>`.
+**Production URL:** `https://sherlost.vercel.app`. QR codes point to `<origin>/join/<CODE>`.
 
 **Accounts**
 - **Attendee:** scans a space's QR → `/join/<CODE>` → types **name + password** → has an account **in that space**.

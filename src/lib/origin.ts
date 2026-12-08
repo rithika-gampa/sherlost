@@ -6,7 +6,7 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 
 /**
  * Base URL for links that open on another device (the QR codes). In order:
- *   1. PUBLIC_URL, if set (production: https://sharelost.vercel.app)
+ *   1. PUBLIC_URL, if set (production: https://sherlost.vercel.app)
  *   2. on localhost, the laptop's Wi-Fi address, because a phone can't reach "localhost"
  *   3. the host the request came in on
  * `lan` is true in case 2: phones must be on the same Wi-Fi.

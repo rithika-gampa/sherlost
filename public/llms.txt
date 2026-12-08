@@ -2,7 +2,7 @@
 
 > Sharelost is a lost & found app for campuses and events. People join a "space" (a campus or an event) by scanning its QR code. They report what they lost or found with a photo or a few words. AI agents profile each report and match lost items with found ones. The owner then proves the item is theirs, first by saying where they lost it and then by answering questions only the owner could answer. Finally the owner and the finder chat to arrange the handover. Admins create spaces and see counts only, never personal data.
 
-Built for a hackathon problem statement: "Lost & Found". Production: https://sharelost.vercel.app. Source: https://github.com/rithika-gampa/sherlost
+Built for a hackathon problem statement: "Lost & Found". Production: https://sherlost.vercel.app. Source: https://github.com/rithika-gampa/sherlost
 
 ## How it works
 
