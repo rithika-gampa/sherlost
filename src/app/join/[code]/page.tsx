@@ -3,6 +3,7 @@ import { spaceByCode, hasEnded } from "@/lib/spaces";
 import { deviceAccounts } from "@/lib/auth/device";
 import { ButtonLink, Card } from "@/components/ui";
 import { JoinForm } from "./join-form";
+import { DemoAccounts } from "@/components/demo-accounts";
 
 /**
  * Where a space's QR code lands. A device that already has an account in this space goes straight in
@@ -38,6 +39,7 @@ export default async function Join({ params, searchParams }: { params: Promise<{
       <Card className="mt-6 p-5">
         <JoinForm code={space.join_code} />
       </Card>
+      <DemoAccounts code={space.join_code} />
     </div>
   );
 }

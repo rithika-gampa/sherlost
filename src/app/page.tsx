@@ -1,3 +1,4 @@
+import { DemoAccounts } from "@/components/demo-accounts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -119,6 +120,8 @@ function Landing({ bad }: { bad: boolean }) {
       <Link href="/auth/admin" className="meta mt-12 inline-flex min-h-11 items-center text-muted hover:text-ink">
         Admin? Sign in →
       </Link>
+
+      <DemoAccounts admin />
     </div>
   );
 }

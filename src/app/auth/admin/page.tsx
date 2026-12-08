@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentAdmin } from "@/lib/session";
 import { Card } from "@/components/ui";
 import { AdminForm } from "./admin-form";
+import { DemoAccounts } from "@/components/demo-accounts";
 
 /** Admin sign-in and sign-up (email + password). Admins manage spaces at /admin. */
 export default async function AdminAuth({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
@@ -26,6 +27,7 @@ export default async function AdminAuth({ searchParams }: { searchParams: Promis
           <>New here? <Link href="/auth/admin?mode=signup" className="font-medium text-zinc-900 underline underline-offset-2">Create an account</Link></>
         )}
       </p>
+      {!signUp && <DemoAccounts admin />}
     </div>
   );
 }
