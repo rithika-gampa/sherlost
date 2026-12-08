@@ -14,6 +14,8 @@ import type { Evidence, Item, MatchState } from "../types";
  * The LLM never decides alone: its output is one weighted signal and a list of evidence.
  */
 
+const VISION_TOP = 3;
+
 const VisualSchema = z.object({
   visual_similarity: z.number().min(0).max(1),
   supporting: z.array(z.string()).max(5),
@@ -42,7 +44,7 @@ Return JSON:
 - conflicting: concrete facts that suggest DIFFERENT objects (max 4, short). Only real contradictions.
 - missing: what is unknown and should be asked to verify (max 3, short)
 Cite only what is in the records or clearly visible. Do not speculate.`;
-  return askJson(prompt, VisualSchema, imgs);
+  return askJson(prompt, VisualSchema, imgs, { label: "matching", deadlineMs: 30_000 });
 }
 
 export interface MatchOutcome {
@@ -92,24 +94,23 @@ export async function runMatching(item: Item): Promise<MatchOutcome[]> {
     .sort((a, b) => b.result.baseScore - a.result.baseScore)
     .slice(0, 8);
 
-  // Stage 2: vision model on the top 3 look-alikes
+  // Stage 2: vision model on the top 3 look-alikes, all three at once (each call is seconds long).
+  const vision = await Promise.all(scored.slice(0, VISION_TOP).map((s) => visualCompare(s.lost, s.found).catch(() => null)));
   const outcomes: MatchOutcome[] = [];
   for (const [i, s] of scored.entries()) {
     let result = s.result;
     let usedVision = false;
-    if (i < 3) {
-      const v = await visualCompare(s.lost, s.found);
-      if (v) {
-        usedVision = true;
-        const re = weigh(scorePair(s.lost, s.found, v.visual_similarity), s.other);
-        const extraPenalty = Math.min(v.conflicting.length * 0.08, 0.2);
-        result = {
-          ...re,
-          score: Math.max(0, re.score - extraPenalty),
-          breakdown: { ...re.breakdown, penalty: re.breakdown.penalty + extraPenalty },
-          evidence: merge(re.evidence, v),
-        };
-      }
+    const v = vision[i];
+    if (v) {
+      usedVision = true;
+      const re = weigh(scorePair(s.lost, s.found, v.visual_similarity), s.other);
+      const extraPenalty = Math.min(v.conflicting.length * 0.08, 0.2);
+      result = {
+        ...re,
+        score: Math.max(0, re.score - extraPenalty),
+        breakdown: { ...re.breakdown, penalty: re.breakdown.penalty + extraPenalty },
+        evidence: merge(re.evidence, v),
+      };
     }
     const state = stateFor(result);
     if (state && worthStoring(result, state)) outcomes.push({ lost: s.lost, found: s.found, result, state, usedVision });
