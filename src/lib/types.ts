@@ -1,0 +1,144 @@
+export type Kind = "lost" | "found";
+export type ItemStatus = "open" | "matched" | "claimed" | "recovered" | "closed";
+export type MatchState = "strong" | "possible" | "weak" | "rejected";
+
+export const CATEGORIES = [
+  "Electronics",
+  "Bottles",
+  "Bags",
+  "Accessories",
+  "ID & Cards",
+  "Wallets",
+  "Keys",
+  "Books & Stationery",
+  "Clothing",
+  "Other",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** Categories that get restricted handling (blurred photo, admin-only details). */
+export const SENSITIVE_CATEGORIES: string[] = ["ID & Cards", "Wallets", "Electronics", "Keys"];
+
+export interface Item {
+  id: string;
+  kind: Kind;
+  status: ItemStatus;
+  reporter_id: string | null;
+  title: string;
+  description: string | null;
+  category: string;
+  color: string | null;
+  brand: string | null;
+  material: string | null;
+  public_features: string[];
+  private_features: string[];
+  location: string;
+  occurred_at: string;
+  custody: string | null;
+  image_url: string | null;
+  sensitive: boolean;
+  missing_info: string[];
+  created_at: string;
+}
+
+/** What the Intake Agent produces from a photo and/or description. */
+export interface ItemProfile {
+  title: string;
+  category: string;
+  color: string | null;
+  brand: string | null;
+  material: string | null;
+  public_features: string[];
+  private_features: string[];
+  description: string;
+  missing_info: string[];
+}
+
+export interface Evidence {
+  supporting: string[];
+  conflicting: string[];
+  missing: string[];
+}
+
+export interface ScoreBreakdown {
+  category: number;
+  color: number;
+  brand: number;
+  description: number;
+  features: number;
+  time: number;
+  location: number;
+  visual: number | null;
+  penalty: number;
+}
+
+export interface Match {
+  id: string;
+  lost_id: string;
+  found_id: string;
+  score: number;
+  breakdown: ScoreBreakdown;
+  state: MatchState;
+  evidence: Evidence;
+  status: "pending" | "verifying" | "approved" | "rejected" | "recovered";
+  created_at: string;
+}
+
+export interface Question {
+  id: string;
+  question: string;
+  /** Hidden fact the answer is checked against. Never sent to the claimant. */
+  expected: string;
+}
+
+export interface QuestionResult {
+  id: string;
+  verdict: "match" | "partial" | "mismatch";
+  note: string;
+}
+
+export interface Evaluation {
+  results: QuestionResult[];
+  recommendation: "approve" | "review" | "reject";
+  summary: string;
+}
+
+export type ClaimStatus = "awaiting_answers" | "review" | "escalated" | "approved" | "rejected" | "recovered";
+
+export interface Claim {
+  id: string;
+  found_id: string;
+  match_id: string | null;
+  claimant_id: string;
+  questions: Question[];
+  answers: { id: string; answer: string }[];
+  evaluation: Evaluation | null;
+  status: ClaimStatus;
+  collection_instructions: string | null;
+  handover: { received_by: string; id_checked: boolean; notes?: string; at: string } | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  role: "student" | "admin";
+  department: string | null;
+}
+
+export interface AgentEvent {
+  id: string;
+  agent: "intake" | "matching" | "verification" | "system" | "admin";
+  item_id: string | null;
+  match_id: string | null;
+  claim_id: string | null;
+  message: string;
+  data: unknown;
+  created_at: string;
+}
+
+/** Strip hidden details before sending an item to a non-admin browser. */
+export function publicView(item: Item): Item {
+  return { ...item, private_features: [] };
+}
