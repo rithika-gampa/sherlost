@@ -14,10 +14,9 @@ import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { localDb } from "../src/lib/localdb";
 import { scorePair, stateFor, worthStoring } from "../src/lib/scoring";
-import { ALL_USERS } from "../src/lib/users";
+import { hashPassword } from "../src/lib/auth/password";
 import { CAMPUS_SPACE, SENSITIVE_CATEGORIES, type Item, type Space } from "../src/lib/types";
 import { CROSS_SPACE_WEIGHT, crossSpaceOk } from "../src/lib/space-rules";
-import { locationName } from "../src/lib/campus";
 
 config({ path: ".env.local" });
 const DRY = process.argv.includes("--dry");
@@ -113,27 +112,40 @@ const OPEN: Seed[] = [
 // Attendees join by scanning the QR code (code HACK26) on Neha's event page.
 // ---------------------------------------------------------------------------
 const HACKFEST = "hackfest-26";
+
+// ---------------------------------------------------------------------------
+// Accounts. Attendees belong to one space (name + password); the admin signs in with email + password.
+// Every seeded account uses DEMO_PASSWORD. Change it here, never put real passwords in this file.
+// ---------------------------------------------------------------------------
+const DEMO_PASSWORD = process.env.SEED_PASSWORD || "demo1234";
+const ADMIN = { id: "u_admin", name: "Campus Admin", role: "admin", email: "admin@sharelost.test", space_id: null, department: null };
+const CAMPUS_PEOPLE: [string, string][] = [
+  ["u_priya", "Priya"], ["u_arjun", "Arjun"], ["u_rahul", "Rahul"], ["u_sneha", "Sneha"],
+  ["u_karan", "Karan"], ["u_meera", "Meera"], ["u_vikram", "Vikram"],
+];
+const HACKFEST_PEOPLE: [string, string][] = [["hf_karan", "Karan"], ["hf_meera", "Meera"], ["hf_vikram", "Vikram"], ["hf_sneha", "Sneha"]];
+const CAMPUS_IDS = CAMPUS_PEOPLE.map(([id]) => id);
 const SPACES: Partial<Space>[] = [
-  { id: CAMPUS_SPACE, name: "Campus", kind: "campus" },
+  { id: CAMPUS_SPACE, name: "Main Campus", kind: "campus", venue: "admin", custody: "Lost & Found Office, Admin Block", join_code: "CAMPUS", created_by: ADMIN.id },
   {
     id: HACKFEST, name: "HackFest 2026", kind: "event", parent_id: CAMPUS_SPACE, venue: "auditorium",
-    custody: "HackFest help desk, Auditorium foyer", starts_at: ago(8), ends_at: ago(-16), join_code: "HACK26", created_by: "u_neha",
+    custody: "HackFest help desk, Auditorium foyer", starts_at: ago(8), ends_at: ago(-16), join_code: "HACK26", created_by: ADMIN.id,
   },
 ];
 const DESK = "HackFest help desk, Auditorium foyer";
 const EVENT: Seed[] = [
-  { key: "hf-charger", kind: "lost", by: "u_karan", title: "Laptop charger", category: "Electronics", color: "Black", brand: "Dell",
+  { key: "hf-charger", kind: "lost", by: "hf_karan", title: "Laptop charger", category: "Electronics", color: "Black", brand: "Dell",
     pub: ["65 W", "USB-C"], priv: ["Masking tape label with the letters KR on the brick"],
     desc: "Black Dell 65 W USB-C laptop charger, left at my team's table.", loc: "auditorium", hoursAgo: 4, space: HACKFEST },
-  { key: "hf-found-charger", kind: "found", by: "u_meera", title: "Black laptop charger", category: "Electronics", color: "Black", brand: "Dell",
+  { key: "hf-found-charger", kind: "found", by: "hf_meera", title: "Black laptop charger", category: "Electronics", color: "Black", brand: "Dell",
     pub: ["USB-C"], priv: ["Tape label on the brick, letters KR"],
     desc: "Dell USB-C charger left plugged in under a table.", loc: "auditorium", hoursAgo: 2, custody: DESK, space: HACKFEST },
-  { key: "hf-lanyard", kind: "found", by: "u_vikram", title: "Lanyard with ID card", category: "ID & Cards", color: "Red",
+  { key: "hf-lanyard", kind: "found", by: "hf_vikram", title: "Lanyard with ID card", category: "ID & Cards", color: "Red",
     pub: ["HackFest lanyard"], priv: ["ID card belongs to a 2nd-year ECE student", "Hostel room key clipped to it"],
     desc: "Red HackFest lanyard with a college ID card.", loc: "auditorium", hoursAgo: 1.5, custody: DESK, space: HACKFEST },
-  { key: "hf-mouse", kind: "lost", by: "u_sneha", title: "Wireless mouse", category: "Electronics", color: "Grey", brand: "Logitech",
+  { key: "hf-mouse", kind: "lost", by: "hf_sneha", title: "Wireless mouse", category: "Electronics", color: "Grey", brand: "Logitech",
     priv: ["Sticker of a cat on the bottom"], desc: "Grey Logitech wireless mouse.", loc: "auditorium", hoursAgo: 6, space: HACKFEST },
-  { key: "hf-found-bottle", kind: "found", by: "u_karan", title: "Transparent water bottle", category: "Bottles", color: "Transparent",
+  { key: "hf-found-bottle", kind: "found", by: "hf_karan", title: "Transparent water bottle", category: "Bottles", color: "Transparent",
     pub: ["Plastic", "Blue cap"], priv: ["Name tag 'Ishaan' on the cap"], desc: "Plastic bottle with a blue cap, left in row F.", loc: "auditorium", hoursAgo: 3, custody: DESK, space: HACKFEST },
 ];
 
@@ -223,19 +235,20 @@ function dryRun() {
 async function main() {
   if (DRY) return dryRun();
   console.log("Clearing tables…");
-  for (const t of ["agent_events", "notifications", "claims", "matches", "items", "space_members", "spaces", "profiles"]) {
+  for (const t of ["agent_events", "notifications", "messages", "claims", "matches", "items", "space_members", "device_sessions", "profiles", "spaces"]) {
     const { error } = await db.from(t).delete().not("created_at", "is", null);
     if (error) throw new Error(`${t}: ${error.message}. Did you run supabase/schema.sql?`);
   }
 
-  await db.from("profiles").insert(ALL_USERS);
+  const hash = await hashPassword(DEMO_PASSWORD);
+  await db.from("profiles").insert({ ...ADMIN, password_hash: hash });
   for (const s of SPACES) {
     const { error } = await db.from("spaces").insert(s);
     if (error) throw new Error(`spaces: ${error.message}. Did you run supabase/migrations/001_spaces.sql?`);
   }
-  await db.from("space_members").insert([
-    { space_id: HACKFEST, user_id: "u_neha", role: "organiser" },
-    ...["u_karan", "u_meera", "u_vikram", "u_sneha"].map((user_id) => ({ space_id: HACKFEST, user_id, role: "member" })),
+  await db.from("profiles").insert([
+    ...CAMPUS_PEOPLE.map(([id, name]) => ({ id, name, role: "student", space_id: CAMPUS_SPACE, password_hash: hash, department: null })),
+    ...HACKFEST_PEOPLE.map(([id, name]) => ({ id, name, role: "student", space_id: HACKFEST, password_hash: hash, department: null })),
   ]);
 
   console.log("Seeding open reports…");
@@ -274,17 +287,15 @@ async function main() {
         agent: "matching", item_id: l.id, match_id: m.id, created_at,
         message: state === "rejected"
           ? `Ruled out look-alike "${f.title}": ${r.evidence.conflicting[0]}.`
-          : `${state[0].toUpperCase() + state.slice(1)} match (${Math.round(r.score * 100)}): "${l.title}" ↔ "${f.title}" at ${locationName(f.location)}.`,
+          : `${state[0].toUpperCase() + state.slice(1)} match (${Math.round(r.score * 100)}): "${l.title}" ↔ "${f.title}".`,
       });
       if (state === "strong" || state === "possible") {
         await db.from("items").update({ status: "matched" }).in("id", [l.id, f.id]);
         await db.from("notifications").insert({
-          user_id: l.reporter_id, created_at, link: `/items/${l.id}`,
+          user_id: l.reporter_id, created_at, link: `/matches/${m.id}`,
           title: state === "strong" ? "Strong match for your item" : "Possible match for your item",
-          body: `A ${f.title.toLowerCase()} was turned in at ${locationName(f.location)}. Confirm a few details to claim it.`,
+          body: "We found something that matches your description.",
         });
-        if (state === "strong") await db.from("notifications").insert({ user_id: "u_admin", title: "New strong match", body: `${l.title} ↔ ${f.title}`, link: `/admin/matches/${m.id}`, created_at });
-        if (state === "strong" && f.space_id === HACKFEST) await db.from("notifications").insert({ user_id: "u_neha", title: "New strong match", body: `${l.title} ↔ ${f.title}`, link: `/events/${HACKFEST}`, created_at });
       }
     }
   }
@@ -298,15 +309,16 @@ async function main() {
     const loc = pickLoc();
     const h = 24 * (3 + rand() * 27);
     const recovered = rand() < 0.78;
-    const by = pick(ALL_USERS.filter((u) => u.role === "student")).id;
+    const by = pick(CAMPUS_IDS);
     const base = { title: `${color} ${title.toLowerCase()}`.replace(/^\w/, (c) => c.toUpperCase()), category, color, desc: `${color} ${title.toLowerCase()}.`, by };
     history.push(row({ ...base, key: "", kind: "lost", loc, hoursAgo: h }, null, recovered ? "recovered" : "closed"));
-    if (recovered) history.push(row({ ...base, key: "", kind: "found", by: pick(ALL_USERS.filter((u) => u.role === "student")).id, loc: rand() < 0.6 ? loc : pickLoc(), hoursAgo: h - 2 - rand() * 20, custody: "Security Desk, Main Gate" }, null, "recovered"));
+    if (recovered) history.push(row({ ...base, key: "", kind: "found", by: pick(CAMPUS_IDS), loc: rand() < 0.6 ? loc : pickLoc(), hoursAgo: h - 2 - rand() * 20, custody: "Security Desk, Main Gate" }, null, "recovered"));
   }
   await db.from("items").insert(history);
 
   console.log(`\nDone: ${items.length} open reports, ${history.length} historical.`);
-  if (!WITH_BOTTLE) console.log("Live demo: switch to Arjun → 'I found something' → photo of a black bottle with a sticker → Central Library.");
+  console.log(`Accounts: admin ${ADMIN.email}; attendees by name in Main Campus (code CAMPUS) and HackFest (code HACK26). Password: see DEMO_PASSWORD in scripts/seed.ts.`);
+  if (!WITH_BOTTLE) console.log("Live demo: Arjun (Main Campus) → 'I found something' → photo of a black bottle with a sticker → Central Library.");
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

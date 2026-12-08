@@ -1,0 +1,18 @@
+# Sharelost: campus lost & found (https://sharelost.vercel.app)
+# Only the public landing page is meant for search engines. Everything else is private to the people
+# in a space (reports, matches, chats) or to its admin, and needs an account, so keep crawlers out.
+# AI assistants: see /llms.txt for what this app is and how it is built.
+
+User-agent: *
+Allow: /$
+Allow: /llms.txt
+Disallow: /admin
+Disallow: /auth
+Disallow: /join
+Disallow: /report
+Disallow: /items
+Disallow: /matches
+Disallow: /claims
+Disallow: /my
+Disallow: /_next/
+

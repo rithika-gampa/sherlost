@@ -1,0 +1,41 @@
+# Sharelost
+
+> Sharelost is a lost & found app for campuses and events. People join a "space" (a campus or an event) by scanning its QR code. They report what they lost or found with a photo or a few words. AI agents profile each report and match lost items with found ones. The owner then proves the item is theirs, first by saying where they lost it and then by answering questions only the owner could answer. Finally the owner and the finder chat to arrange the handover. Admins create spaces and see counts only, never personal data.
+
+Built for a hackathon problem statement: "Lost & Found". Production: https://sharelost.vercel.app. Source: https://github.com/rithika-gampa/sherlost
+
+## How it works
+
+- **Join:** scan a space's QR → `/join/<CODE>` → name + password. The device is remembered by a random token in an httpOnly cookie (only its SHA-256 is stored), so scanning again signs you straight in. On a new phone, the same name and password work.
+- **Report:** "I lost something" or "I found something". The Intake Agent reads the photo and text into a structured profile and keeps identifying marks (stickers, scratches, engravings) **hidden**.
+- **Match:** the Matching Agent scores candidates with transparent rules (category, colour, brand, text, unique marks, time, place). A vision model compares photos for the top 3. A look-alike found *before* the item was lost is ruled out. Matching is scoped to the item's own space and its parent campus, so separate events never meet.
+- **Verify:** the owner sees "We found something that matches your description", with no location, photo or finder. Step 1: where did you lose it? (within 300 m passes; "I'm not sure" asks when they last had it and raises the bar from 2 questions to 3). Step 2: questions generated only from the finder's hidden details. Step 3: the finder reviews the answers and accepts or declines.
+- **Connect:** a private chat between owner and finder (names only) to agree where to meet. Either can mark the item returned.
+- **Admin:** email + password. Creates campus and event spaces, each with its own QR code. Sees members, lost, found and returned counts. No names, items or photos.
+
+## AI
+
+- Google Gemini (`@google/genai`) is the primary model for reading photos, matching photos and verification questions. Every output is validated with zod.
+- Fallback chain: Gemini → a local Claude CLI (development only) → deterministic rules, so the app never stops working.
+- The score ranks candidates. It doesn't decide ownership: people do, through verification and the finder's review.
+
+## Stack
+
+Next.js 15 (App Router, server actions, `after()` for background matching), React 19, Tailwind CSS 4, Supabase Postgres + Storage (service-role key on the server only; RLS on with no policies, so the public anon key can read nothing), zod, `qrcode`.
+
+## Key files
+
+- `src/lib/orchestrator.ts`: the workflow: report → match → verify → finder review → connect → returned
+- `src/lib/agents/intake.ts`, `matching.ts`, `verification.ts`: the three AI agents
+- `src/lib/scoring.ts`: explainable rule-based match scoring
+- `src/lib/ai.ts`: provider chain with timeouts and cool-downs
+- `src/lib/auth/`: scrypt passwords, device tokens, rate limiting
+- `src/lib/session.ts`: who is signed in (cached per request)
+- `src/lib/spaces.ts`, `space-rules.ts`: spaces, QR join codes, matching scope
+- `supabase/schema.sql`, `supabase/migrations/`: database schema
+- `tests/unit/`: automated tests (`npm test`); `tests/TEST_CASES.md`: end-to-end test cases
+
+## Docs
+
+- `README.md`: setup, demo script, and how each judging criterion is met
+- `HANDOVER.md`: project state and decisions
